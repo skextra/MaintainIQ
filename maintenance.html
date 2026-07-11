@@ -14,7 +14,6 @@
     <a href="dashboard.html" class="text-sm text-gray-500 hover:text-blue-600">Dashboard</a>
     <a href="maintenance.html" class="text-sm font-medium text-blue-600">Maintenance</a>
   </div>
-  <button onclick="resetDemoData()" class="text-xs text-red-600 hover:underline">Reset Demo Data</button>
 </nav>
 
 <main class="max-w-4xl mx-auto p-4 md:p-6">
@@ -34,7 +33,6 @@
   <div id="issuesList" class="space-y-3"></div>
 </main>
 
-<!-- Issue details panel -->
 <div id="issuePanel" class="fixed inset-0 bg-black/40 hidden items-start justify-center z-20 overflow-y-auto py-6">
   <div class="bg-white rounded-xl p-6 w-full max-w-lg mx-4">
     <div class="flex justify-between items-start mb-4">
@@ -91,6 +89,7 @@ document.getElementById("priorityFilter").addEventListener("change", renderList)
 
 function openIssuePanel(id) {
   const issue = load(KEYS.issues).find(i => i.id === id);
+  if (!issue) return;
   const asset = assetOf(issue);
   const records = load(KEYS.records).filter(r => r.issueId === id);
 
@@ -107,12 +106,24 @@ function openIssuePanel(id) {
       <div><p class="text-gray-500">AI-Suggested</p><p class="font-medium">${issue.aiSuggested ? "Yes" : "No"}</p></div>
     </div>
 
+    ${asset ? `
+    <div class="bg-gray-50 p-3 rounded-lg border text-xs mb-4">
+      <p class="font-bold text-gray-700 mb-1">Asset Status Details (Updated via Client)</p>
+      <div class="grid grid-cols-3 gap-2">
+        <div><span class="text-gray-500">Category:</span> <span class="font-medium">${asset.category || "—"}</span></div>
+        <div><span class="text-gray-500">Location:</span> <span class="font-medium">${asset.location || "—"}</span></div>
+        <div><span class="text-gray-500">Condition:</span> <span class="font-medium">${asset.condition || "—"}</span></div>
+      </div>
+    </div>
+    ` : ''}
+
     <div class="flex gap-2 flex-wrap items-center mb-4 border-t pt-3">
       <label class="text-sm text-gray-500">Update status:</label>
       <select id="statusSelect" class="px-2 py-1 border rounded-lg text-sm">
         ${Object.keys(ISSUE_COLORS).map(s => `<option ${s === issue.status ? "selected" : ""}>${s}</option>`).join("")}
       </select>
       <button id="updateStatusBtn" class="text-sm bg-blue-600 text-white px-3 py-1 rounded-lg">Update</button>
+      <button id="deleteIssueBtn" class="text-sm bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded-lg ml-auto font-medium">Delete Issue</button>
     </div>
     <p class="text-xs text-gray-400 mb-4">Note: add a maintenance note before marking Resolved.</p>
 
@@ -163,6 +174,20 @@ function openIssuePanel(id) {
     renderList();
   });
 
+  // Delete Issue handler completely clears from storage array
+  document.getElementById("deleteIssueBtn").addEventListener("click", () => {
+    if (confirm(`Are you sure you want to permanently delete issue ${issue.issueNumber} from storage?`)) {
+      const currentIssues = load(KEYS.issues);
+      const filteredIssues = currentIssues.filter(i => i.id !== id);
+      save(KEYS.issues, filteredIssues);
+      
+      logHistory(issue.assetId, `Issue ${issue.issueNumber} permanently deleted`, "technician");
+      
+      document.getElementById("issuePanel").classList.add("hidden");
+      renderList();
+    }
+  });
+
   document.getElementById("maintForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const cost = parseFloat(document.getElementById("cost").value) || 0;
@@ -190,7 +215,6 @@ document.getElementById("closePanel").addEventListener("click", () => {
 
 renderList();
 
-// If arrived via a direct link like maintenance.html?issue=ID (e.g. from the dashboard), open it
 const preselectedIssue = getParam("issue");
 if (preselectedIssue) openIssuePanel(preselectedIssue);
 </script>
